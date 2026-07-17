@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🎥 Video Gallery</title>
+    <style>
+        /* ---------- Reset & Base ---------- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            background: #0f0f0f;
+            color: #f0f0f0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ---------- Header ---------- */
+        header {
+            background: #1a1a1a;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        header h1 {
+            font-size: 1.4rem;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+        header h1 span {
+            color: #facc15;
+        }
+        .badge {
+            font-size: 0.75rem;
+            background: #2a2a2a;
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            color: #aaa;
+        }
+
+        /* ---------- Main Layout ---------- */
+        .container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ---- Sidebar (video list) ---- */
+        .sidebar {
+            width: 300px;
+            background: #181818;
+            border-right: 1px solid #2a2a2a;
+            overflow-y: auto;
+            padding: 1rem 0;
+            flex-shrink: 0;
+        }
+        .sidebar h2 {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #888;
+            padding: 0 1.2rem 0.8rem 1.2rem;
+            border-bottom: 1px solid #2a2a2a;
+        }
+        .video-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .video-list li {
+            padding: 0.7rem 1.2rem;
+            cursor: pointer;
+            border-bottom: 1px solid #222;
+            transition: background 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .video-list li:hover {
+            background: #2a2a2a;
+        }
+        .video-list li.active {
+            background: #2a2a2a;
+            border-left: 4px solid #facc15;
+        }
+        .video-list li .icon {
+            font-size: 1.2rem;
+            opacity: 0.7;
+        }
+        .video-list li .name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 0.95rem;
+        }
+        .video-list li .duration {
+            margin-left: auto;
+            font-size: 0.75rem;
+            color: #777;
+        }
+        .loading-text {
+            padding: 1.2rem;
+            color: #888;
+            font-style: italic;
+        }
+
+        /* ---- Player area ---- */
+        .player-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #111;
+            padding: 2rem;
+            align-items: center;
+            justify-content: center;
+        }
+        .player-wrapper {
+            width: 100%;
+            max-width: 900px;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.8);
+            position: relative;
+        }
+        .player-wrapper video {
+            width: 100%;
+            display: block;
+            background: #000;
+        }
+        .player-wrapper .placeholder {
+            aspect-ratio: 16 / 9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #555;
+            font-size: 1.2rem;
+            background: #1a1a1a;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .player-wrapper .placeholder .big-icon {
+            font-size: 4rem;
+            opacity: 0.3;
+        }
+        .video-info {
+            margin-top: 1rem;
+            width: 100%;
+            max-width: 900px;
+            padding: 0.5rem 0;
+        }
+        .video-info .title {
+            font-size: 1.2rem;
+            font-weight: 500;
+        }
+        .video-info .meta {
+            font-size: 0.85rem;
+            color: #888;
+            margin-top: 4px;
+        }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 700px) {
+            .container {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                max-height: 40vh;
+                border-right: none;
+                border-bottom: 1px solid #2a2a2a;
+            }
+            .player-area {
+                padding: 1rem;
+            }
+            header h1 {
+                font-size: 1.1rem;
+            }
+        }
+
+        /* scrollbar styling */
+        .sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .sidebar::-webkit-scrollbar-track {
+            background: #181818;
+        }
+        .sidebar::-webkit-scrollbar-thumb {
+            background: #444;
+            border-radius: 10px;
+        }
+        .sidebar::-webkit-scrollbar-thumb:hover {
+            background: #666;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>📹 <span>Video</span> Gallery</h1>
+    <span class="badge" id="videoCount">0 videos</span>
+</header>
+
+<div class="container">
+    <!-- Sidebar with video list -->
+    <aside class="sidebar">
+        <h2>🎬 All Videos</h2>
+        <ul class="video-list" id="videoList">
+            <li class="loading-text">⏳ Loading videos…</li>
+        </ul>
+    </aside>
+
+    <!-- Main player area -->
+    <section class="player-area">
+        <div class="player-wrapper">
+            <video id="videoPlayer" controls preload="metadata" style="width:100%;">
+                <source src="" type="video/mp4" />
+                Your browser does not support the video tag.
+            </video>
+            <div class="placeholder" id="placeholder">
+                <div class="big-icon">🎥</div>
+                <span>Select a video from the list</span>
+            </div>
+        </div>
+        <div class="video-info">
+            <div class="title" id="videoTitle">No video selected</div>
+            <div class="meta" id="videoMeta">Click a video to start watching</div>
+        </div>
+    </section>
+</div>
+
+<script>
+    // ================================================================
+    //  CONFIG – change these if your repo is not detected automatically
+    // ================================================================
+    // If you want to hardcode the repo owner/name, uncomment and set:
+    // const REPO_OWNER = "your-username";
+    // const REPO_NAME   = "your-repo-name";
+
+    // If your videos are in a subfolder, change this:
+    const VIDEO_FOLDER = "videos";
+
+    // Allowed video extensions (case-insensitive)
+    const VIDEO_EXTENSIONS = [".mp4", ".webm", ".mov", ".avi", ".mkv"];
+
+    // ================================================================
+    //  AUTO-DETECT REPO INFO from GitHub Pages URL
+    // ================================================================
+    function getRepoInfo() {
+        // If user manually set, use those
+        if (typeof REPO_OWNER !== 'undefined' && typeof REPO_NAME !== 'undefined') {
+            return { owner: REPO_OWNER, repo: REPO_NAME };
+        }
+
+        // Try to parse from window.location
+        // Format: https://<owner>.github.io/<repo>/
+        const host = window.location.hostname;
+        const path = window.location.pathname;
+
+        // If it's a custom domain, we can't guess.
+        if (!host.endsWith('.github.io')) {
+            console.warn('Not on github.io domain. Please set REPO_OWNER and REPO_NAME manually.');
+            return null;
+        }
+
+        const owner = host.replace('.github.io', '');
+        // Path could be "/" or "/repo/" or "/repo" – trim slashes
+        const parts = path.split('/').filter(p => p.length > 0);
+        let repo = parts[0] || ''; // first non-empty part is usually the repo name
+
+        // If repo is empty (user page), we can't guess the repo name.
+        if (!repo) {
+            console.warn('User page detected. Please set REPO_NAME manually.');
+            return null;
+        }
+
+        return { owner, repo };
+    }
+
+    const repoInfo = getRepoInfo();
+    if (!repoInfo) {
+        // Fallback: try to use window.location.pathname to extract repo name
+        // If it's a user page, we might still be able to get the repo from the path
+        const pathParts = window.location.pathname.split('/').filter(p => p.length > 0);
+        if (pathParts.length > 0) {
+            // Assume first part is repo name (typical for project pages)
+            const owner = window.location.hostname.replace('.github.io', '');
+            const repo = pathParts[0];
+            if (owner && repo) {
+                repoInfo.owner = owner;
+                repoInfo.repo = repo;
+            } else {
+                alert('Could not determine repository info. Please edit the script and set REPO_OWNER and REPO_NAME manually.');
+            }
+        } else {
+            alert('Could not determine repository info. Please edit the script and set REPO_OWNER and REPO_NAME manually.');
+        }
+    }
+
+    // ================================================================
+    //  DOM REFERENCES
+    // ================================================================
+    const videoListEl = document.getElementById('videoList');
+    const videoPlayer = document.getElementById('videoPlayer');
+    const placeholder = document.getElementById('placeholder');
+    const videoTitle = document.getElementById('videoTitle');
+    const videoMeta = document.getElementById('videoMeta');
+    const videoCount = document.getElementById('videoCount');
+
+    let allVideos = [];
+
+    // ================================================================
+    //  FETCH VIDEO LIST from GitHub API
+    // ================================================================
+    async function fetchVideos() {
+        if (!repoInfo || !repoInfo.owner || !repoInfo.repo) {
+            videoListEl.innerHTML = '<li class="loading-text">❌ Repo info missing.</li>';
+            return;
+        }
+
+        const { owner, repo } = repoInfo;
+        const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${VIDEO_FOLDER}`;
+
+        try {
+            const response = await fetch(apiUrl);
+            if (!response.ok) {
+                if (response.status === 404) {
+                    videoListEl.innerHTML = `<li class="loading-text">📁 Folder "${VIDEO_FOLDER}" not found. Create it and add videos.</li>`;
+                } else {
+                    videoListEl.innerHTML = `<li class="loading-text">❌ Error ${response.status}: ${response.statusText}</li>`;
+                }
+                return;
+            }
+
+            const data = await response.json();
+            if (!Array.isArray(data)) {
+                videoListEl.innerHTML = '<li class="loading-text">⚠️ Unexpected response from GitHub.</li>';
+                return;
+            }
+
+            // Filter only video files
+            const videoFiles = data.filter(item => {
+                if (item.type !== 'file') return false;
+                const name = item.name.toLowerCase();
+                return VIDEO_EXTENSIONS.some(ext => name.endsWith(ext));
+            });
+
+            if (videoFiles.length === 0) {
+                videoListEl.innerHTML = '<li class="loading-text">🎬 No video files found in the folder.</li>';
+                videoCount.textContent = '0 videos';
+                return;
+            }
+
+            // Sort by name
+            videoFiles.sort((a, b) => a.name.localeCompare(b.name));
+
+            allVideos = videoFiles;
+            videoCount.textContent = `${videoFiles.length} video${videoFiles.length > 1 ? 's' : ''}`;
+            renderVideoList(videoFiles);
+
+            // Auto-play the first video
+            if (videoFiles.length > 0) {
+                playVideo(videoFiles[0]);
+            }
+
+        } catch (error) {
+            console.error('Fetch error:', error);
+            videoListEl.innerHTML = `<li class="loading-text">❌ Network error: ${error.message}</li>`;
+        }
+    }
+
+    // ================================================================
+    //  RENDER VIDEO LIST
+    // ================================================================
+    function renderVideoList(videos) {
+        const ul = videoListEl;
+        ul.innerHTML = '';
+        videos.forEach((video, index) => {
+            const li = document.createElement('li');
+            li.dataset.index = index;
+            li.innerHTML = `
+                <span class="icon">🎬</span>
+                <span class="name">${video.name}</span>
+                <span class="duration"></span>
+            `;
+            li.addEventListener('click', () => {
+                playVideo(video);
+                // highlight active
+                document.querySelectorAll('.video-list li').forEach(el => el.classList.remove('active'));
+                li.classList.add('active');
+            });
+            ul.appendChild(li);
+        });
+    }
+
+    // ================================================================
+    //  PLAY VIDEO
+    // ================================================================
+    function playVideo(video) {
+        const videoUrl = video.download_url; // GitHub raw URL
+        const fileName = video.name;
+
+        // Update player
+        videoPlayer.src = videoUrl;
+        videoPlayer.load();
+        videoPlayer.play().catch(() => {
+            // Autoplay might be blocked; we'll let user click play.
+        });
+
+        // Hide placeholder, show video
+        placeholder.style.display = 'none';
+        videoPlayer.style.display = 'block';
+
+        // Update info
+        videoTitle.textContent = fileName;
+        const fileSize = (video.size / (1024 * 1024)).toFixed(1);
+        videoMeta.textContent = `${fileSize} MB • ${new Date(video.last_modified).toLocaleDateString()}`;
+
+        // Highlight the clicked item in the list
+        document.querySelectorAll('.video-list li').forEach(el => el.classList.remove('active'));
+        const items = document.querySelectorAll('.video-list li');
+        const idx = allVideos.findIndex(v => v.name === fileName);
+        if (idx !== -1 && items[idx]) {
+            items[idx].classList.add('active');
+        }
+
+        // Update URL hash to allow bookmarking
+        window.location.hash = encodeURIComponent(fileName);
+    }
+
+    // ================================================================
+    //  HANDLE URL HASH ON LOAD
+    // ================================================================
+    function loadFromHash() {
+        const hash = window.location.hash.slice(1);
+        if (!hash) return;
+        const decoded = decodeURIComponent(hash);
+        const video = allVideos.find(v => v.name === decoded);
+        if (video) {
+            playVideo(video);
+            // Highlight it
+            const items = document.querySelectorAll('.video-list li');
+            const idx = allVideos.indexOf(video);
+            if (idx !== -1 && items[idx]) {
+                items[idx].classList.add('active');
+            }
+        }
+    }
+
+    // ================================================================
+    //  INIT
+    // ================================================================
+    fetchVideos().then(() => {
+        // After videos load, check if there's a hash
+        if (allVideos.length > 0) {
+            loadFromHash();
+        }
+    });
+
+    // Also listen for hash changes
+    window.addEventListener('hashchange', loadFromHash);
+
+    // ================================================================
+    //  HANDLE VIDEO END – optionally auto-play next? (optional)
+    // ================================================================
+    videoPlayer.addEventListener('ended', () => {
+        // You could implement auto-next here if you want.
+        console.log('Video ended');
+    });
+</script>
+
+</body>
+</html>
